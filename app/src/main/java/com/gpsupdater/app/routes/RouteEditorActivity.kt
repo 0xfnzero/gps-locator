@@ -405,6 +405,8 @@ class RouteEditorActivity : AppCompatActivity() {
         importDocumentLauncher.launch(
             arrayOf(
                 "application/gpx+xml",
+                // Android's document provider can report .gpx files as binary.
+                "application/octet-stream",
                 "application/vnd.google-earth.kml+xml",
                 "application/xml",
                 "text/xml",

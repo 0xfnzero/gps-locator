@@ -506,6 +506,7 @@ class MockLocationService : Service() {
         const val STATUS_ERROR = "error"
         const val STATUS_ROUTE_RUNNING = "route_running"
         const val STATUS_ROUTE_COMPLETED = "route_completed"
+        const val EXTRA_ROUTE_ID = "route_id"
         const val EXTRA_ROUTE_PROGRESS = "route_progress"
 
         private const val ACTION_START = "com.gpsupdater.app.action.START"
@@ -515,7 +516,6 @@ class MockLocationService : Service() {
         private const val EXTRA_LONGITUDE = "longitude"
         private const val EXTRA_LABEL = "label"
         private const val EXTRA_RECORD_HISTORY = "record_history"
-        private const val EXTRA_ROUTE_ID = "route_id"
         private const val NOTIFICATION_CHANNEL_ID = "mock_location"
         private const val NOTIFICATION_ID = 1001
         private const val UPDATE_INTERVAL_MS = 1_000L

@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Patterns
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.FrameLayout
@@ -72,7 +73,9 @@ import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Overlay
 import java.text.DateFormat
 import java.io.ByteArrayOutputStream
 import java.util.Date
@@ -89,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     private var receiverRegistered = false
     private var pendingPermissionAction: PermissionAction? = null
     private var pendingRouteId: String? = null
+    private var manualSelectionRouteId: String? = null
     private var selectedPlaceName: String? = null
     private var pendingLocalDataClear = false
     private var pendingTeamTemplateFavoriteIds: Set<String>? = null
@@ -209,8 +213,12 @@ class MainActivity : AppCompatActivity() {
                     updateServiceState(ServiceState.STOPPED)
                     if (pendingLocalDataClear) clearLocalTestData()
                 }
-                MockLocationService.STATUS_ROUTE_RUNNING -> updateServiceState(ServiceState.RUNNING)
+                MockLocationService.STATUS_ROUTE_RUNNING -> {
+                    updateServiceState(ServiceState.RUNNING)
+                    showRoutePosition(intent.getStringExtra(MockLocationService.EXTRA_ROUTE_ID))
+                }
                 MockLocationService.STATUS_ROUTE_COMPLETED -> {
+                    showRoutePosition(intent.getStringExtra(MockLocationService.EXTRA_ROUTE_ID))
                     updateServiceState(ServiceState.STOPPED)
                     showMessage(getString(R.string.route_completed))
                 }
@@ -281,6 +289,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         binding.map.onResume()
+        showRoutePosition(MockLocationPreferences.activeRouteId(this))
         updateServiceState(
             if (MockLocationPreferences.isActive(this)) ServiceState.RUNNING
             else ServiceState.STOPPED,
@@ -289,7 +298,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        selectedCoordinates()?.let { MockLocationPreferences.saveCoordinates(this, it) }
+        selectedCoordinates()?.let { saveSelection(it) }
         binding.map.onPause()
         super.onPause()
     }
@@ -319,6 +328,12 @@ class MainActivity : AppCompatActivity() {
             maxZoomLevel = 20.0
             controller.setZoom(16.0)
             controller.setCenter(GeoPoint(initialCoordinates.latitude, initialCoordinates.longitude))
+            overlays.add(object : Overlay() {
+                override fun onDown(event: MotionEvent, mapView: MapView): Boolean {
+                    manualSelectionRouteId = MockLocationPreferences.activeRouteId(this@MainActivity)
+                    return false
+                }
+            })
             addMapListener(object : MapListener {
                 override fun onScroll(event: ScrollEvent?): Boolean {
                     clearSelectedPlaceName()
@@ -1121,6 +1136,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startRouteService(routeId: String) {
+        resumeRouteFollowing()
         updateServiceState(ServiceState.STARTING)
         ContextCompat.startForegroundService(
             this,
@@ -1180,6 +1196,12 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     private fun centerOnDeviceLocation() {
+        val routeId = MockLocationPreferences.activeRouteId(this)
+        if (routeId != null) {
+            resumeRouteFollowing()
+            showRoutePosition(routeId)
+            return
+        }
         val locationManager = getSystemService(LocationManager::class.java)
         val location = locationManager.getProviders(true)
             .asSequence()
@@ -1195,10 +1217,34 @@ class MainActivity : AppCompatActivity() {
         moveMapTo(coordinates, binding.map.zoomLevelDouble, null)
     }
 
+    private fun resumeRouteFollowing() {
+        hideKeyboard()
+        binding.latitudeInput.clearFocus()
+        binding.longitudeInput.clearFocus()
+        binding.map.controller.stopAnimation(false)
+        manualSelectionRouteId = null
+    }
+
+    private fun showRoutePosition(routeId: String?) {
+        if (routeId == null || routeId == manualSelectionRouteId) return
+        if (binding.latitudeInput.hasFocus() || binding.longitudeInput.hasFocus()) return
+        val coordinates = MockLocationPreferences.coordinates(this)
+        clearSelectedPlaceName()
+        binding.map.controller.setCenter(GeoPoint(coordinates.latitude, coordinates.longitude))
+        showCoordinates(coordinates)
+    }
+
+    private fun saveSelection(coordinates: Coordinates) {
+        // During replay only the service should write the current position.
+        if (MockLocationPreferences.activeRouteId(this) == null) {
+            MockLocationPreferences.saveCoordinates(this, coordinates)
+        }
+    }
+
     private fun applyInputCoordinates(showError: Boolean = true): Boolean {
         val coordinates = selectedCoordinates(showError) ?: return false
         moveMapTo(coordinates, binding.map.zoomLevelDouble, null)
-        MockLocationPreferences.saveCoordinates(this, coordinates)
+        saveSelection(coordinates)
         binding.latitudeLayout.error = null
         binding.longitudeLayout.error = null
         hideKeyboard()
@@ -1240,6 +1286,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun moveMapTo(coordinates: Coordinates, zoom: Double, placeName: String?) {
+        manualSelectionRouteId = MockLocationPreferences.activeRouteId(this)
         showCoordinates(coordinates)
         binding.map.controller.setZoom(zoom.coerceIn(binding.map.minZoomLevel, binding.map.maxZoomLevel))
         binding.map.controller.animateTo(GeoPoint(coordinates.latitude, coordinates.longitude))
