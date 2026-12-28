@@ -42,6 +42,7 @@ class MockLocationService : Service() {
     private var lastRouteUpdateNanos = 0L
     private var lastNotificationProgress = -1
     private var providersPrepared = false
+    private var fusedProvider: FusedMockProvider? = null
     private var cleanupCompleted = false
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -225,6 +226,7 @@ class MockLocationService : Service() {
         runCatching {
             prepareProvider(LocationManager.NETWORK_PROVIDER, requiresNetwork = true)
         }
+        fusedProvider = FusedMockProvider.open(applicationContext)
         providersPrepared = true
     }
 
@@ -297,37 +299,7 @@ class MockLocationService : Service() {
         speedMetersPerSecond: Float = 0f,
         bearingDegrees: Float = 0f,
     ) {
-        val now = System.currentTimeMillis()
-        val elapsedRealtime = SystemClock.elapsedRealtimeNanos()
-        setProviderLocation(
-            LocationManager.GPS_PROVIDER,
-            coordinates,
-            now,
-            elapsedRealtime,
-            speedMetersPerSecond,
-            bearingDegrees,
-        )
-        runCatching {
-            setProviderLocation(
-                LocationManager.NETWORK_PROVIDER,
-                coordinates,
-                now,
-                elapsedRealtime,
-                speedMetersPerSecond,
-                bearingDegrees,
-            )
-        }
-    }
-
-    private fun setProviderLocation(
-        provider: String,
-        coordinates: Coordinates,
-        time: Long,
-        elapsedRealtimeNanos: Long,
-        speedMetersPerSecond: Float,
-        bearingDegrees: Float,
-    ) {
-        val location = Location(provider).apply {
+        val location = Location(LocationManager.GPS_PROVIDER).apply {
             latitude = coordinates.latitude
             longitude = coordinates.longitude
             altitude = 0.0
@@ -337,11 +309,16 @@ class MockLocationService : Service() {
             speedAccuracyMetersPerSecond = 0.1f
             bearing = bearingDegrees
             bearingAccuracyDegrees = 1f
-            this.time = time
-            this.elapsedRealtimeNanos = elapsedRealtimeNanos
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             extras = Bundle()
         }
-        locationManager.setTestProviderLocation(provider, location)
+        locationManager.setTestProviderLocation(LocationManager.GPS_PROVIDER, location)
+        runCatching {
+            val network = Location(location).apply { provider = LocationManager.NETWORK_PROVIDER }
+            locationManager.setTestProviderLocation(LocationManager.NETWORK_PROVIDER, network)
+        }
+        fusedProvider?.publish(location)
     }
 
     private fun stopMocking() {
@@ -351,6 +328,8 @@ class MockLocationService : Service() {
         activeRoute = null
         routeSimulator = null
         lastRouteUpdateNanos = 0L
+        fusedProvider?.close()
+        fusedProvider = null
         if (providersPrepared) {
             runCatching { locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, false) }
             runCatching { locationManager.removeTestProvider(LocationManager.GPS_PROVIDER) }

@@ -6,6 +6,8 @@ GPS Locator is an open-source Android development and QA utility. Complete this 
 
 ## Data handled on the device
 
+During simulation, GPS Locator supplies mock coordinates, speed, bearing, and timestamps to Android's location providers and, when available, the Google Play services fused location provider. Other apps with location access can receive these simulated positions. GPS Locator turns off mock mode when the simulation stops.
+
 The app can access the device's last known location when the user chooses the current-location control. Selected coordinates, saved locations, routes, simulation history, and optional encrypted-sync configuration are stored locally. Android automatic cloud backup is disabled so sync credentials are not copied by the operating system. From Settings > Privacy & data, users can stop an active simulation and clear selected coordinates, saved locations, routes, history, simulation-run records, and generated reports. Sync configuration and remote encrypted backups are kept unless the user deletes them separately.
 
 When a user exports a team template, the app writes only the selected saved locations and routes to a JSON file through Android's system document picker. The file does not contain history, sync server details, encryption keys, or deletion markers.

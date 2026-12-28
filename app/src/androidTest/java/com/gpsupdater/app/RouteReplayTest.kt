@@ -13,6 +13,10 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailabilityLight
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.tasks.Tasks
 import com.gpsupdater.app.location.MockLocationAccess
 import com.gpsupdater.app.location.MockLocationPreferences
 import com.gpsupdater.app.location.MockLocationService
@@ -23,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.osmdroid.views.MapView
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
@@ -54,6 +59,11 @@ class RouteReplayTest {
 
                 val first = awaitPosition(scenario, route.id, 31.2304)
                 val next = awaitPosition(scenario, route.id, first)
+                if (GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(context) ==
+                    ConnectionResult.SUCCESS
+                ) {
+                    assertFusedReplay(next)
+                }
                 onView(withId(R.id.map)).perform(swipeLeft())
                 scenario.onActivity { activity ->
                     val center = activity.findViewById<MapView>(R.id.map).mapCenter
@@ -70,6 +80,29 @@ class RouteReplayTest {
                 if (!alreadyAllowed) shell("appops set ${context.packageName} android:mock_location default")
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun assertFusedReplay(after: Double) {
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        val manager = context.getSystemService(LocationManager::class.java)
+        val deadline = SystemClock.elapsedRealtime() + 8_000
+        var latitude = after
+        var matches = 0
+        while (SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(150)
+            val fused = Tasks.await(client.lastLocation, 2, TimeUnit.SECONDS) ?: continue
+            if (!fused.isFromMockProvider || fused.latitude <= latitude) continue
+            val gps = manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: continue
+            if (gps.elapsedRealtimeNanos != fused.elapsedRealtimeNanos) continue
+            assertTrue(abs(fused.latitude - gps.latitude) < 0.000001)
+            assertTrue(abs(fused.longitude - gps.longitude) < 0.000001)
+            assertTrue(abs(fused.speed - gps.speed) < 0.01f)
+            latitude = fused.latitude
+            if (++matches == 2) return
+        }
+        throw AssertionError("Expected two advancing Play services fixes matching GPS, got $matches")
     }
 
     @SuppressLint("MissingPermission")

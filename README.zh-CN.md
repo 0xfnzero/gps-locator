@@ -61,7 +61,7 @@
 
 ## 安装 APK
 
-1. 从 [Releases](https://github.com/0xfnzero/gps-locator/releases) 下载 [`gps-locator-2.1.0.apk`](https://github.com/0xfnzero/gps-locator/releases/download/v2.1.0/gps-locator-2.1.0.apk)。
+1. 从 [Releases](https://github.com/0xfnzero/gps-locator/releases) 下载 [`gps-locator-2.2.1.apk`](https://github.com/0xfnzero/gps-locator/releases/download/v2.2.1/gps-locator-2.2.1.apk)。
 2. 在真机或模拟器中打开**开发者选项**。
 3. 在「选择模拟位置信息应用」中选择 **GPS 定位器**。
 4. 允许位置和通知权限，然后点击「开始」。

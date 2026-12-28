@@ -61,7 +61,7 @@ The offline region picker offers country → province/state → optional distric
 
 ## Install the APK
 
-1. Download [`gps-locator-2.1.0.apk`](https://github.com/0xfnzero/gps-locator/releases/download/v2.1.0/gps-locator-2.1.0.apk) from [Releases](https://github.com/0xfnzero/gps-locator/releases).
+1. Download [`gps-locator-2.2.1.apk`](https://github.com/0xfnzero/gps-locator/releases/download/v2.2.1/gps-locator-2.2.1.apk) from [Releases](https://github.com/0xfnzero/gps-locator/releases).
 2. On the phone or emulator, enable **Developer options**.
 3. Open **Select mock location app** and choose **GPS Locator**.
 4. Allow location and notification permissions, then tap **Start**.
